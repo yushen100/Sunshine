@@ -50,7 +50,7 @@ sudo pkg delete Sunshine
 
 ### Linux
 
-LizardByte publishes DEB and RPM packages to the
+LizardByte publishes APK, DEB, and RPM packages to the
 [stable Cloudsmith repository](https://cloudsmith.io/~lizardbyte/repos/stable/) for releases and the
 [beta Cloudsmith repository](https://cloudsmith.io/~lizardbyte/repos/beta/) for prereleases. The packages also remain
 available for manual download from each GitHub release.
@@ -83,10 +83,43 @@ see [NVIDIA's CUDA compatibility guide](https://docs.nvidia.com/deploy/cuda-comp
 > The Alpine package is dynamically linked against Alpine 3.24 libraries. CUDA and NVFBC capture are not available in
 > this package, but the other capture and encoding backends supported by the system remain enabled.
 
-##### Install
+##### Install from Cloudsmith
+
+Run these commands as root. First, install Bash and curl for the Cloudsmith setup script.
+
+```sh
+apk add --no-cache bash curl
+```
+
+Choose one repository and run its setup script once. Use `stable` for releases or `beta` for prereleases.
+The script adds the repository and its signing key, then refreshes the package index.
+
+@tabs_grouped{release-channel|:|
+  @tab{ Stable |:| ```sh
+    curl -1sLf 'https://dl.cloudsmith.io/public/lizardbyte/stable/cfg/setup/bash.alpine.sh' | bash
+    ```}
+  @tab{ Beta |:| ```sh
+    curl -1sLf 'https://dl.cloudsmith.io/public/lizardbyte/beta/cfg/setup/bash.alpine.sh' | bash
+    ```}
+}
+
+Install Sunshine from the selected repository.
+
+```sh
+apk add sunshine
+```
+
+To refresh the package index and upgrade Sunshine later, run this command as root.
+
+```sh
+apk upgrade --update-cache sunshine
+```
+
+##### Install from GitHub releases
 
 1. Download `sunshine_{version}_alpine{distro-version}_{arch}.apk` from the [latest release][latest-release].
-2. Install the package as root. Release APKs use a per-build signing key, so explicitly allow the downloaded package.
+2. Install the package as root. GitHub release APKs use a per-build signing key.
+   Use `--allow-untrusted` only for the APK you downloaded from the official release.
 
    ```sh
    apk add --allow-untrusted ./sunshine_{version}_alpine{distro-version}_{arch}.apk
@@ -192,17 +225,42 @@ sudo apt install sunshine
 
 ##### Install from GitHub releases
 
-Download `sunshine_{version}-1+{distro}{distro-version}_{arch}.deb` and run the following command.
-```bash
-sudo apt install ./sunshine_{version}-1+{distro}{distro-version}_{arch}.deb
+On the host that will run Sunshine, print the filename suffix for your distribution and architecture.
+
+```sh
+(
+    . /etc/os-release
+    arch=$(dpkg --print-architecture)
+    case "$ID" in
+        ubuntu) echo "+ubuntu${VERSION_ID}_${arch}.deb" ;;
+        debian) echo "+debian${VERSION_CODENAME}_${arch}.deb" ;;
+        *) echo "Check which Debian or Ubuntu release your distribution is based on." ;;
+    esac
+)
 ```
 
-> [!NOTE]
-> The `{version}` is the Sunshine version. The `1+{distro}{distro-version}` suffix is the Debian package revision and
-> identifies the distro used to build it. The `{arch}` is the architecture of your operating system.
+From the [release assets][latest-release], download the `sunshine_` file that ends with the exact suffix shown.
+Ubuntu 26.04 on x86_64 needs `+ubuntu26.04_amd64.deb`. Debian packages use the release codename, for example
+`+debiantrixie_arm64.deb` for Debian 13 on ARM64.
 
-> [!TIP]
-> You can double-click the deb file to see details about the package and begin installation.
+Double-click the downloaded package to open it in your graphical installer, or run this command in the download
+directory, replacing `PACKAGE.deb` with the full filename.
+
+```sh
+sudo apt install ./PACKAGE.deb
+```
+
+##### Recover from a package for the wrong release
+
+If `dpkg` left Sunshine unconfigured because of unmet dependencies, check the filename first. For example, the
+Ubuntu 26.10 package requires `libssl4`, which Ubuntu 26.04 does not provide.
+
+Download the matching package for your host. Use its full filename in the command below. APT may list Sunshine
+as a downgrade when correcting the package revision. Review the proposed changes before confirming.
+
+```sh
+sudo apt --fix-broken install ./PACKAGE.deb
+```
 
 ##### Uninstall
 ```bash

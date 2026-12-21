@@ -31,6 +31,34 @@ the system libva headers so its compatibility shims match the installed API. Bun
 are excluded from the build. The system provides libdrm, the GPU's VA-API driver, and libva's driver configuration.
 AppImages use the same system libraries at runtime; they do not bundle libva.
 
+#### Update defaults for packages
+
+Publishers can pass the following CMake cache settings. These defaults apply when the user has no override.
+The same Web UI assets work with every package.
+
+| CMake setting                                      | Purpose                                                                           |
+|:---------------------------------------------------|:----------------------------------------------------------------------------------|
+| <code>SUNSHINE_DEFAULT_UPDATE_SOURCE</code>        | Select a preset from the configuration guide. Defaults to <code>github</code>.    |
+| <code>SUNSHINE_CLOUDSMITH_TARGET</code>            | Cloudsmith build target, for example <code>ubuntu/noble/amd64</code>.             |
+| <code>SUNSHINE_DEFAULT_UPDATE_CHECK_COMMAND</code> | Supply the local version probe required by the <code>custom</code> source.        |
+| <code>SUNSHINE_DEFAULT_UPDATE_COMMAND</code>       | Supply a command to upgrade this package. It applies only to the matching source. |
+
+The `cloudsmith` source requires the distribution, release and architecture slugs used in the repository.
+For example, use `alpine/v3.24/aarch64` for Alpine 3.24 on ARM64.
+
+A package with a custom local helper can use these options.
+
+```sh
+cmake -S . -B build \
+  -DSUNSHINE_DEFAULT_UPDATE_SOURCE=custom \
+  "-DSUNSHINE_DEFAULT_UPDATE_CHECK_COMMAND=/usr/bin/package-helper latest sunshine" \
+  "-DSUNSHINE_DEFAULT_UPDATE_COMMAND=/usr/bin/package-helper upgrade sunshine"
+```
+
+The probe must print one version and exit successfully within ten seconds. Use single-line commands
+without credentials. The binary and authenticated configuration API expose both defaults.
+Background checks and the upgrade action are independently disabled until the user enables them.
+
 #### Prebuilt Web UI
 
 Sunshine releases publish the platform-independent Web UI as the `@lizardbyte/sunshine` package to npm and GitHub
@@ -235,13 +263,27 @@ To build the frontend, install native [Node.js](https://nodejs.org/en/download) 
 MSYS2 Node.js package is not supported because its shared runtime cannot load the native binding required by Rolldown.
 
 ### Clone
-Ensure [git](https://git-scm.com) is installed on your system, then clone the repository using the following command:
+Install [Git](https://git-scm.com) and clone the default branch with its submodules.
 
 ```bash
-git clone https://github.com/SunshineStream/Sunshine.git --recurse-submodules
+git clone --single-branch --recurse-submodules https://github.com/SunshineStream/Sunshine.git sunshine
 cd sunshine
 mkdir build
 ```
+
+`--single-branch` keeps the full history of `master` for `git bisect` and skips unrelated branches, including
+the large `screenshots` branch used for CI comparisons. Future fetches track only `master` by default.
+Omit `--single-branch` if you need to track all branches.
+
+If your existing clone tracks all branches, run this command once inside it to skip only `screenshots`
+on future fetches from `origin`.
+
+```bash
+git config --local --add remote.origin.fetch "^refs/heads/screenshots"
+```
+
+This leaves previously downloaded objects and the existing `origin/screenshots` reference in place.
+To omit that branch from the history view, use `git log --exclude=refs/remotes/origin/screenshots --all`.
 
 ### Build
 
